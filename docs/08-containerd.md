@@ -15,7 +15,7 @@ curl -fL -O "https://github.com/opencontainers/runc/releases/download/v1.5.1/run
 
 Verify the checksum:
 ```
-grep -E '[[:space:]]runc\.amd64$' runc.sha256sum | sha256sum -c -
+sha256sum -c runc.sha256sum --ignore-missing
 ```
 
 Install `runc`:
@@ -214,6 +214,3 @@ Remove the binaries:
 ```
 rm -rf /tmp/binaries
 ```
-
-> [!IMPORTANT]
-> Chapter 9, 10, 11 and 12 will only be on the `controlplane` node
