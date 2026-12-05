@@ -15,13 +15,6 @@ EOF
 update-grub
 ```
 
-Loaded profiles should be in enforce mode rather than complain mode.
-
-Inspect the current state:
-```bash
-aa-status
-```
-
 
 > [!IMPORTANT]
 > Profiles should be in enforce mode. If they are not, leave it as is
@@ -44,15 +37,19 @@ For Kubernetes workloads, enabling AppArmor on the node is only the host prerequ
 - **Core-dump restrictions** prevent crash data from retaining secrets such as tokens, passwords, SSH material, API keys, and process memory.
 
 Create `/etc/sysctl.d/process-hardening.conf`:
-```conf
+```bash
+cat > /etc/sysctl.d/process-hardening.conf <<'EOF'
 kernel.randomize_va_space = 2
 kernel.yama.ptrace_scope = 1
 fs.suid_dumpable = 0
+EOF
 ```
 
 Create `/etc/security/limits.d/core-dumps.conf`:
-```conf
+```bash
+cat > /etc/security/limits.d/core-dumps.conf <<'EOF'
 * hard core 0
+EOF
 ```
 
 Apply the sysctl settings:
@@ -140,21 +137,19 @@ net.ipv6.conf.all.accept_ra = 0
 net.ipv6.conf.default.accept_ra = 0
 ```
 
-Apply:
-```
-sysctl --system
-```
-
 Set the ownership and permissions:
 ```bash
 chown root:root /etc/sysctl.d/net-hardening.conf && chmod 0644 /etc/sysctl.d/net-hardening.conf
 ```
 
+Apply:
+```
+sysctl --system
+```
+
 Check the key decisions from this batch:
 ```bash
 sysctl net.ipv4.ip_forward net.ipv4.conf.all.send_redirects net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies net.ipv6.conf.all.disable_ipv6
-
-ip -6 addr show scope global
 ```
 
 The expected values are:
@@ -164,6 +159,11 @@ net.ipv4.conf.all.send_redirects = 0
 net.ipv4.conf.all.rp_filter = 1
 net.ipv4.tcp_syncookies = 1
 net.ipv6.conf.all.disable_ipv6 = 1
+```
+
+Check IPv6 separately:
+```
+ip -6 addr show scope global
 ```
 
 There should be no meaningful global IPv6 address.
