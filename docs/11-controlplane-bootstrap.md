@@ -1,7 +1,8 @@
 
 > [!NOTE]
 > This chapter is only on the `controlplane`
-## 11.1 Preflight checks
+## 11.1 Bootstrap the controlplane
+### 11.1.1 Preflight checks
 Run:
 ```bash
 kubeadm init phase preflight --config /tmp/kubeadm-init.yaml
@@ -11,7 +12,7 @@ The preflight check may error on the fact that `/var/lib/etcd` is not empty. Con
 ```
 if [ -d /var/lib/etcd/lost+found ]; then rmdir /var/lib/etcd/lost+found fi
 ```
-## 11.2 Pre-pull the control-plane images
+### 11.1.2 Pre-pull the control-plane images
 Before modifying the node, pull everything kubeadm requires:
 ```bash
 kubeadm config images pull --config /tmp/kubeadm-init.yaml
@@ -27,13 +28,12 @@ You should see images for components such as:
 kube-apiserver
 kube-controller-manager
 kube-scheduler
-kube-proxy
 etcd
 coredns
 pause
 ```
 
-## 11.3 Bootstrap the control plane
+### 11.1.3 Initialize
 If both previous steps succeed, run:
 ```bash
 kubeadm init --config /tmp/kubeadm-init.yaml
@@ -48,7 +48,6 @@ At this moment it is normal for the control-plane node to be:
 ```text
 NotReady
 ```
-
 
 After successful initialization, you can check the current containers:
 ```bash
@@ -65,9 +64,24 @@ kube-scheduler
 
 Some containers may restart a few times, but they should settle into `Running`.
 
+### 11.1.5 Ensure kube-proxy absence
+Because we will be setting up Cilium in the next chapter, we need to immediately verify that kube-proxy is not installed.
+
+Check:
+```
+kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system get daemonset kube-proxy
+```
+
+Expected:
+```
+Error from server (NotFound): daemonsets.apps "kube-proxy" not found
+```
+
+The error is the expected result.
+
 ---
-## 11.4 Kubeconfig
-### 11.4.1 Add to config
+## 11.2 Kubeconfig
+### 11.2.1 Add to config
 Configure the current user's kubeconfig normally:
 ```
 mkdir -p "$HOME/.kube"
@@ -107,7 +121,7 @@ kube-scheduler-controlplane
 
 CoreDNS may remain `Pending` until cluster networking exists.
 
-### 11.4.2 Alias
+### 11.2.2 Alias
 Set `kubectl` alias in `~/.bashrc`
 ```
 alias k='kubectl'
@@ -123,7 +137,7 @@ check if it works:
 k get nodes -o wide
 ```
 
-### 11.4.3 vimrc
+### 11.2.3 vimrc
 Make sure vimrc config is set to support yaml files. Create `~/.vimrc`:
 ```
 " Enable syntax highlighting
@@ -143,8 +157,9 @@ autocmd FileType yaml setlocal autoindent
 
 
 ---
-## 11.5 Validate and Trust the Kubelet Serving Certificate
+## 11.3 Validate and Trust the Kubelet Serving Certificate
 
+### 11.3.1 Check for CSR
 We already configured:
 ```yaml
 serverTLSBootstrap: true
@@ -171,7 +186,7 @@ kubectl get csr --sort-by=.metadata.creationTimestamp
 ```
 KUBELET_CSR=$(kubectl get csr --sort-by=.metadata.creationTimestamp --no-headers | tail -1 | awk '{print $1}')
 ```
-### 11.5.1 Verify who requested it
+### 11.3.2 Verify who requested it
 Run:
 ```bash
 kubectl get csr $KUBELET_CSR -o jsonpath='{.spec.request}' | base64 -d | openssl req -noout -text
@@ -201,7 +216,7 @@ signer        kubernetes.io/kubelet-serving
 usage         server auth
 ```
 
-### 11.5.2 Approve the CSR
+### 11.3.3 Approve the CSR
 Only after those checks succeed:
 ```bash
 kubectl certificate approve $KUBELET_CSR
@@ -219,7 +234,7 @@ Approved,Issued
 
 The kubelet should retrieve the certificate automatically.
 
-### 11.5.3 Verify the kubelet received its serving certificate
+### 11.3.4 Verify the kubelet received its serving certificate
 Check:
 ```bash
 ls -l /var/lib/kubelet/pki/kubelet-server-current.pem
@@ -235,8 +250,8 @@ openssl x509 -in /var/lib/kubelet/pki/kubelet-server-current.pem -noout -subject
 We want to see the Kubernetes CA as issuer and identities belonging to this node (`controlplane` or `node01`).
 
 ---
-## 11.6 Add kubelet CA verification to kubeadm configuration
-### 11.6.1 Update kubeadm config
+## 11.4 Add kubelet CA verification to kubeadm configuration
+### 11.4.1 Update kubeadm config
 Now that a valid serving certificate exists, we can safely enable API-server verification.
 
 Edit:
@@ -264,15 +279,13 @@ Kubeadm already mounts:
 ```
 
 into the API-server Pod.
-### 11.6.2 Validate before applying
+### 11.4.2 Validate before applying
 Assemble again:
 ```bash
 {
     cat /etc/kubernetes/config/kubeadm-config.yaml
     printf '\n---\n'
     cat /etc/kubernetes/config/kubelet-config.yaml
-    printf '\n---\n'
-    cat /etc/kubernetes/config/kube-proxy-config.yaml
 } > /tmp/kubeadm-init.yaml
 ```
 
@@ -286,7 +299,7 @@ Validate it:
 kubeadm config validate --config /tmp/kubeadm-init.yaml
 ```
 
-### 11.6.3 Update kubeadm's stored ClusterConfiguration
+### 11.4.3 Update kubeadm's stored ClusterConfiguration
 The local YAML is our installation source, but kubeadm also stores its `ClusterConfiguration` inside:
 ```text
 kube-system/kubeadm-config
@@ -301,7 +314,7 @@ kubeadm init phase upload-config kubeadm --config /tmp/kubeadm-init.yaml --kubec
 
 This is important: otherwise we could harden the live manifest while leaving kubeadm's persistent configuration unaware of the change.
 
-### 11.6.4 Regenerate only the API-server manifest
+### 11.4.4 Regenerate only the API-server manifest
 Rather than manually editing the generated static Pod, let kubeadm regenerate it from our hardened configuration:
 ```bash
 kubeadm init phase control-plane apiserver --config /tmp/kubeadm-init.yaml
@@ -313,7 +326,7 @@ Because:
 ```
 
 changes, the kubelet will automatically restart the API-server static Pod.
-### 11.6.5 Wait for the API server
+### 11.4.5 Wait for the API server
 After several seconds:
 ```bash
 crictl ps | grep kube-apiserver
