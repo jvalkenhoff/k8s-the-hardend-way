@@ -15,6 +15,8 @@ Subnet IP:   172.31.88.0
 Subnet mask: 255.255.255.240
 ```
 
+![[Pasted image 20260513124243.png]]
+
 #### NAT Settings
 ```
 Gateway IP: 172.31.88.2
@@ -22,6 +24,7 @@ Port forwarding: leave empty
 IPv6: disabled
 ```
 
+![[Pasted image 20260513123958.png]]
 ### 1.2 Virtual Machine Creation
 
 #### VM Shell
@@ -29,7 +32,7 @@ Start the Virtual Machine Wizard and choose **Custom**:
 1. Latest Hardware compability
 2. Install VM Later
 3. Choose Linux, Version: Debian 12.x 64-bit
-4. Virtual Machine name: controlplane / node01
+4. Virtual Machine name: controlplane / node01 / node02
 5. Number of processors: 1, Number of cores per processor: 2
 6. Choose 8192MB for controlplane, 10240MB for node01 memory
 7. Choose network connection NAT
@@ -61,9 +64,9 @@ Use the following steps to consistently setup the VM:
 *loading components...*
 
 ### 2.2 Network
-1. IP: 172.31.88.10/28 / 172.31.88.11/28
+1. IP: 172.31.88.10/28 / 172.31.88.11/28 / 172.31.88.12/28
 2. Gateway: 172.31.88.2
-3. **Hostname:** `controlplane` / `node01`
+3. **Hostname:** `controlplane` / `node01` / `node02`
 4. **Domain Name:** `k8s.local`
 
 ### 2.3 Users setup
