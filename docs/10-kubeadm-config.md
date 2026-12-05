@@ -5,8 +5,7 @@ For documentation/organization, I actually like splitting these.
 ```
 /etc/kubernetes/config/
 ├── kubeadm-config.yaml
-├── kubelet-config.yaml
-└── kube-proxy-config.yaml
+└── kubelet-config.yaml
 ```
 
 Create the following directory on `controlplane`:
@@ -42,6 +41,9 @@ networking:
   podSubnet: 10.244.0.0/16
   serviceSubnet: 10.96.0.0/12
   dnsDomain: cluster.local
+
+proxy:
+  disabled: true
 ```
 
 Permissions:
@@ -90,19 +92,6 @@ tlsCipherSuites:
 Permissions:
 ```
 chown root:root /etc/kubernetes/config/kubelet-config.yaml && chmod 0600 /etc/kubernetes/config/kubelet-config.yaml
-```
-### 10.1.3 Kube-proxy config
-Build the kube-proxy config `/etc/kubernetes/config/kube-proxy-config.yaml`
-```yaml
-apiVersion: kubeproxy.config.k8s.io/v1alpha1
-kind: KubeProxyConfiguration
-
-metricsBindAddress: "127.0.0.1:10249"
-```
-
-Permissions:
-```
-chown root:root /etc/kubernetes/config/kube-proxy-config.yaml && chmod 0600 /etc/kubernetes/config/kube-proxy-config.yaml
 ```
 ## 10.2 API Server
 ### 10.2.1 Update ClusterConfiguration
@@ -189,9 +178,10 @@ kind: AuthenticationConfiguration
 anonymous:
   enabled: true
   conditions:
-  - path: /livez
-  - path: /readyz
-  - path: /healthz
+    - path: /livez
+    - path: /readyz
+    - path: /healthz
+    - path: /api/v1/namespaces/kube-public/configmaps/cluster-info
 ```
 
 Permissions:
@@ -325,16 +315,14 @@ umask 077
 cat > /etc/kubernetes/encryption/encryption-config.yaml <<EOF
 apiVersion: apiserver.config.k8s.io/v1
 kind: EncryptionConfiguration
-
 resources:
-  - resources:
-      - secrets
-
-    providers:
-      - secretbox:
-          keys:
-            - name: key1
-              secret: ${ENCRYPTION_KEY}
+- resources:
+  - secrets
+  providers:
+  - secretbox:
+      keys:
+      - name: key1
+        secret: ${ENCRYPTION_KEY}
 EOF
 
 unset ENCRYPTION_KEY
@@ -399,8 +387,6 @@ Assemble the configs:
     cat /etc/kubernetes/config/kubeadm-config.yaml
     printf '\n---\n'
     cat /etc/kubernetes/config/kubelet-config.yaml
-    printf '\n---\n'
-    cat /etc/kubernetes/config/kube-proxy-config.yaml
 } > /tmp/kubeadm-init.yaml
 ```
 
@@ -418,3 +404,18 @@ Check the complete images list:
 ```bash
 kubeadm config images list --config /tmp/kubeadm-init.yaml
 ```
+
+Make sure the kube-proxy image is NOT listed:
+```
+registry.k8s.io/kube-apiserver:v1.35.8
+registry.k8s.io/kube-controller-manager:v1.35.8
+registry.k8s.io/kube-scheduler:v1.35.8
+registry.k8s.io/coredns/coredns:v1.13.1
+registry.k8s.io/pause:3.10.1
+registry.k8s.io/etcd:3.6.6-0
+```
+
+
+> [!IMPORTANT]
+> This is the last chapter before initializing the Kubernetes controlplane.
+> It is advised to take a snapshot before continuing to the next chapter.
