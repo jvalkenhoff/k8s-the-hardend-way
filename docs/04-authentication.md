@@ -84,7 +84,7 @@ Auth:
 EOF
 ```
 
-`faillock`
+`faillock_notify`
 ```
 cat > /usr/share/pam-configs/faillock_notify <<'EOF'
 Name: Check account lockout before authentication
@@ -144,7 +144,7 @@ Make sure the permissions are set correctly:
 ```
 chown root:root /usr/share/pam-configs/faillock /usr/share/pam-configs/faillock_notify /usr/share/pam-configs/pwhistory /usr/share/pam-configs/unix
 
-chmod 644 /usr/share/pam-configs/faillock /usr/share/pam-configs/faillock_notify /usr/share/pam-configs/pwhistory /usr/share/pam-configs/unix
+chmod 0644 /usr/share/pam-configs/faillock /usr/share/pam-configs/faillock_notify /usr/share/pam-configs/pwhistory /usr/share/pam-configs/unix
 ```
 
 ### 4.2.3 PAM policies
@@ -167,10 +167,13 @@ cat > /etc/security/pwquality.conf <<'EOF'
 EOF
 ```
 
-Create the drop-in file
+Prepare the drop-in folder:
 ```
 install -d -m 0755 -o root -g root /etc/security/pwquality.conf.d
+```
 
+Create the drop-in file
+```
 cat > /etc/security/pwquality.conf.d/password-quality.conf <<'EOF'
 # Require at least 2 characters changed from the old password.
 difok = 2
@@ -337,9 +340,11 @@ cat > /root/.security-profile <<'EOF'
 umask 027
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 EOF
+```
 
-chmod 0600 /root/.security-profile
-chown root:root /root/.security-profile
+Set correct permissions:
+```
+chmod 0600 /root/.security-profile && chown root:root /root/.security-profile
 ```
 
 Add:
@@ -348,9 +353,10 @@ Add:
 ```
 to both `/root/.profile` and `/root/.bashrc`
 
-Set correct permissions:
 ```
-chmod 0600 /root/.security-profile && chown root:root /root/.security-profile
+echo "[ -f /root/.security-profile ] && . /root/.security-profile" >> /root/.profile
+
+echo "[ -f /root/.security-profile ] && . /root/.security-profile" >> /root/.bashrc
 ```
 
 ### 4.4.3 Shell configuration
@@ -398,7 +404,7 @@ Default: yes
 Priority: 1024
 Session-Type: Additional
 Session:
-	optional pam_umask.so nousergroups
+  optional pam_umask.so nousergroups
 EOF
 ```
 
@@ -458,8 +464,7 @@ visudo -c
 Create and protect the dedicated sudo log:
 ```bash
 touch /var/log/sudo.log
-chown root:root /var/log/sudo.log
-chmod 0600 /var/log/sudo.log
+chown root:root /var/log/sudo.log && chmod 0600 /var/log/sudo.log
 ```
 
 From a second SSH session as `debian`, test it:
@@ -529,7 +534,7 @@ chown root:root \
   /etc/group- \
   /etc/shells
 
-chmod u-x,go-wx \
+chmod 0644 \
   /etc/passwd \
   /etc/passwd- \
   /etc/group \
@@ -545,7 +550,7 @@ chown root:shadow \
   /etc/gshadow \
   /etc/gshadow-
 
-chmod u-x,g-wx,o-rwx \
+chmod 0640 \
   /etc/shadow \
   /etc/shadow- \
   /etc/gshadow \
