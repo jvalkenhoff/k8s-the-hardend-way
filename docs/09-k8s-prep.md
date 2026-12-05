@@ -1,8 +1,3 @@
-
-> [!NOTE]
-> This chapter is only on the `controlplane`
-
-
 Install:
 ```
 apt install socat conntrack ipset kmod -y
@@ -42,7 +37,7 @@ active
 
 ---
 ## 9.2 Configure the Kubernetes signing key
-Debian 12 already provides `/etc/apt/keyrings`, but create it normally if necessary:
+Debian 12 already provides `/etc/apt/keyriapt updatengs`, but create it normally if necessary:
 ```bash
 install -d -o root -g root -m 0755 /etc/apt/keyrings
 ```
@@ -91,15 +86,23 @@ For this build, the expected Debian package version is:
 
 ---
 ## 9.4 Install Kubernetes v1.35.8
-Install `controlplane`
+
+On the `controlplane`, install:
 ```bash
 apt install -y cri-tools kubelet="1.35.8-1.1" kubeadm="1.35.8-1.1" kubectl="1.35.8-1.1"
+```
+
+For every worker node, do **not** install `kubectl`:
+```bash
+apt install -y cri-tools kubelet="1.35.8-1.1" kubeadm="1.35.8-1.1"
 ```
 
 Confirm the Kubernetes binaries:
 ```bash
 kubeadm version
 kubelet --version
+
+### controlplane only ###
 kubectl version --client
 ```
 
@@ -135,99 +138,4 @@ crictl version
 Must return:
 ```text
 v2.3.5
-```
-
----
-## 9.6 firewall
-
-### 9.6.1 Firewall rules
-The nodes need inbound and outbound connections in order to allow kubelet, kube-apiserver and etcd.
-
-For `controlplane`, add the following rules BEFORE any logging rule:
-```
-# ----------------------------------------------------------------------
-# INPUT
-# ----------------------------------------------------------------------
-
-...
-
-# Kubernetes API server
--A INPUT -s 172.31.88.0/28 -p tcp --dport 6443 -m conntrack --ctstate NEW -j ACCEPT
-
-# Local etcd
--A INPUT -s 172.31.88.10/32 -p tcp -m multiport --dports 2379,2380 -m conntrack --ctstate NEW -j ACCEPT
-
-# Kubelet API
--A INPUT -s 172.31.88.0/28 -p tcp --dport 10250 -m conntrack --ctstate NEW -j ACCEPT
-
-# Typha INBOUND
--A INPUT -p tcp -s 172.31.88.11 -d 172.31.88.10 --dport 5473 -m conntrack --ctstate NEW -j ACCEPT
-
-...
-
-# ----------------------------------------------------------------------
-# OUTPUT
-# ----------------------------------------------------------------------
-
-...
-
-# Worker kubelets
--A OUTPUT -d 172.31.88.11/32 -p tcp --dport 10250 -m conntrack --ctstate NEW -j ACCEPT
-
-# Local etcd
--A OUTPUT -d 172.31.88.10/32 -p tcp -m multiport --dports 2379,2380 -m conntrack --ctstate NEW -j ACCEPT
-
-# Local API server
--A OUTPUT -d 172.31.88.10/32 -p tcp --dport 6443 -m conntrack --ctstate NEW -j ACCEPT
-
-# Local kubelet
--A OUTPUT -d 172.31.88.10/32 -p tcp --dport 10250 -m conntrack --ctstate NEW -j ACCEPT
-
-# Kubernetes host -> locally attached Calico workloads
-#
-# Required with OUTPUT DROP so kubelet can perform
-# readiness/liveness/startup probes against local Pod IPs.
--A OUTPUT -o cali+ -d 10.244.0.0/16 -m conntrack --ctstate NEW -j ACCEPT
-
-# Calico VXLAN - node01
--A OUTPUT -s 172.31.88.10/32 -d 172.31.88.11/32 -p udp --dport 4789 -m conntrack --ctstate NEW -j ACCEPT
-
-# Calico WireGuard - node01
--A OUTPUT -s 172.31.88.10/32 -d 172.31.88.11/32 -p udp --dport 51820 -m conntrack --ctstate NEW -j ACCEPT
-
-...
-```
-
-### 9.6.2 Save the firewall rules
-Perform a dry run test:
-```
-iptables-restore --test < /root/iptables.v4
-```
-
-if it gives no errors, you can apply the rules:
-```
-iptables-restore < /root/iptables.v4
-```
-
-Review the active policies and rules:
-```bash
-iptables -S
-iptables -L -n -v
-```
-
-### 9.6.3 Persist the firewall
-After applying, run this:
-```
-iptables-save > /etc/iptables/rules.v4
-netfilter-persistent save
-```
-
-You can then reload the system:
-```
-systemctl restart netfilter-persistent
-```
-
-Check the firewall again after the reload:
-```bash
-iptables -S
 ```
