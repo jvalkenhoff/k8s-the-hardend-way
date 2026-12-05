@@ -3,8 +3,7 @@
 ### 2.1.1 Add Packages
 On each VM, install base packages:
 ```
-apt update && 
-apt install -y bash-completion ca-certificates chrony cron curl debian-archive-keyring gpg sudo vim wget
+apt update && apt install -y bash-completion apt-transport-https ca-certificates chrony cron curl debian-archive-keyring gpg sudo vim wget jq tcpdump
 ```
 
 ### 2.1 Remove packages
@@ -65,14 +64,13 @@ usermod -aG sudo debian
 ### 2.4.1 Admin user
 Create ssh group, Add `debian` to the `ssh-login` group:
 ```
-groupadd -f ssh-login
-usermod -aG ssh-login debian
+groupadd -f ssh-login && usermod -aG ssh-login debian
 ```
 
 ### 2.4.2 SSH Keys
 Create `.ssh` directory:
 ```
-install -d -m 700 -o debian -g debian /home/debian/.ssh
+install -d -m 0700 -o debian -g debian /home/debian/.ssh
 ```
 
 If `/home/debian/.ssh/authorized_keys` already exists:
@@ -277,3 +275,5 @@ findmnt --verify --verbose
 ```
 
 Do not reboot until `findmnt --verify --verbose` completes without errors.
+
+Shutdown the system. Remove the CD/DVD Hardware device from the Virtual Machine.
