@@ -6,7 +6,7 @@ The goal is:
 - Editing a boot entry requires GRUB authentication.
 - Access to the GRUB command line requires GRUB authentication.
 ### 5.1.1 Create the GRUB administrator
-Generate a password hash:
+Generate a password hash (something like `k8s`):
 ```bash
 grub-mkpasswd-pbkdf2 --iteration-count=600000 --salt=64
 ```
@@ -91,6 +91,7 @@ During the next console-accessible reboot:
 ### 5.2.1 Blacklist Network Modules
 Create `/etc/modprobe.d/net-blacklist.conf`
 ```
+cat > /etc/modprobe.d/net-blacklist.conf <<'EOF'
 install dccp /bin/false
 blacklist dccp
 
@@ -102,6 +103,7 @@ blacklist rds
 
 install sctp /bin/false
 blacklist sctp
+EOF
 ```
 
 Set the ownership and permissions:
@@ -113,16 +115,6 @@ Unload them if any are active:
 ```
 for module in dccp tipc rds sctp; do modprobe -r "$module" 2>/dev/null; done
 ```
-
-Confirm that each module is not loadable:
-```bash
-for module in dccp tipc rds sctp; do
-  echo "### $module"
-  modprobe -n -v "$module"
-done
-```
-
-Each module should resolve to an `install /bin/false` action.
 
 Confirm that none of the modules are loaded:
 ```bash
@@ -136,8 +128,9 @@ No output is expected.
 
 ### 5.2.2 Filesystem blacklist
 Most of them are already disabled, but it is neat to disable filesystems on a blacklist.
-Create the following blacklist `/etc/modprobe.d/fs-blacklist.conf`:
+Create the following blacklist:
 ```
+cat > /etc/modprobe.d/fs-blacklist.conf <<'EOF'
 install cramfs /bin/false
 blacklist cramfs
 
@@ -155,24 +148,35 @@ blacklist jffs2
 
 install udf /bin/false
 blacklist udf
+EOF
+```
+
+Set the ownership and permissions:
+```bash
+chown root:root /etc/modprobe.d/fs-blacklist.conf && chmod 0644 /etc/modprobe.d/fs-blacklist.conf
+```
+
+Unload them if any are active:
+```
+for module in cramfs freevxfs hfs hfsplus jffs2 udf; do modprobe -r "$module" 2>/dev/null; done
+```
+
+Confirm that none of the modules are loaded:
+```bash
+lsmod | awk '{print $1}' | grep -E '^(cramfs|freevxfs|hfs|hfsplus|jffs2|udf)$'
 ```
 
 ### 5.2.3 Enable network modules
 We also need to enable some network modules. This is required during the CNI section, which happens much later.
-Create the following modprobe loading list `/etc/modules.load.d/net-load.conf`:
+Create the following modprobe loading list `/etc/modules-load.d/net-load.conf`:
 ```
 cat > /etc/modules-load.d/net-load.conf <<'EOF'
 vxlan
 wireguard
-nf_conntrack
-ip_set
-xt_set
-xt_conntrack
-xt_comment
-xt_addrtype
+xt_TPROXY
 xt_mark
-xt_multiport
-ipt_rpfilter
+xt_CT
+xt_socket
 EOF
 ```
 
@@ -186,15 +190,10 @@ We can reboot the system, or load them immediately:
 for module in \
   vxlan \
   wireguard \
-  nf_conntrack \
-  ip_set \
-  xt_set \
-  xt_conntrack \
-  xt_comment \
-  xt_addrtype \
+  xt_TPROXY \
   xt_mark \
-  xt_multiport \
-  ipt_rpfilter
+  xt_CT \
+  xt_socket
 do
   modprobe "${module}" || exit 1
 done
